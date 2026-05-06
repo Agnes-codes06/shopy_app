@@ -1,0 +1,200 @@
+.App {
+  text-align: center;
+}
+
+.App-logo {
+  height: 40vmin;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .App-logo {
+    animation: App-logo-spin infinite 20s linear;
+  }
+}
+
+.App-header {
+  background-color: #282c34;
+  min-height: 10vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(10px + 2vmin);
+  color: white;
+}
+
+.App-link {
+  color: #61dafb;
+}
+
+@keyframes App-logo-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.product_img{
+
+  width:100%;
+  height: 200px;
+  object-fit: contain;
+
+}
+
+.product_img:hover{
+
+  transform: scale(1.2);
+  transition: 3s;
+}
+
+
+/* Footer Customization */
+footer {
+    background-color: #1a1a1a !important; /* Deeper black */
+    color: #ffffff !important;
+    padding-top: 50px;
+}
+
+.product_bg{
+  background-color: rgb(238, 224, 224);
+}
+
+
+
+/* Carousel Styling */
+.hero-carousel .carousel-item {
+  height: 450px;
+  background-color: #000;
+}
+
+.hero-carousel img {
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.7; /* Makes text easier to read */
+}
+
+/* Category Circle Styling */
+.category-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  cursor: pointer;
+  border-radius: 15px;
+}
+
+.category-card:hover {
+  transform: translateY(-10px);
+  box-shadow: 0 10px 20px rgba(0,0,0,0.1) !important;
+}
+
+.category-circle {
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  overflow: hidden;
+  margin: 0 auto 20px;
+  border: 5px solid #fff;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+  transition: border-color 0.3s ease;
+}
+
+.category-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s ease;
+}
+
+.category-card:hover .category-circle {
+  border-color: #dee0e4;
+}
+
+.category-card:hover .category-circle img {
+  transform: scale(1.15);
+}
+
+.view-all-link {
+  text-decoration: none;
+  font-weight: 700;
+  color: #0d6efd;
+  transition: letter-spacing 0.3s ease;
+}
+
+.view-all-link:hover {
+  letter-spacing: 1px;
+}
+
+
+/* Category Card Hover Effect */
+.category-card {
+  transition: all 0.3s ease-in-out;
+  border-radius: 20px !important;
+}
+
+.category-card:hover {
+  transform: translateY(-8px);
+  background-color: #fce4ec !important; /* Slightly darker pink hover */
+  box-shadow: 0 12px 24px rgba(0,0,0,0.15) !important;
+}
+
+.category-card:hover .view-all-link {
+  text-decoration: underline;
+  color: #0d6efd !important;
+}
+
+.category-circle img {
+  transition: transform 0.3s ease;
+}
+
+.category-card:hover .category-circle img {
+  transform: scale(1.1);
+}
+
+/* Best Selling Card Hover */
+.best-selling-card {
+  transition: transform 0.3s ease;
+  cursor: pointer;
+}
+
+.best-selling-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 8px 20px rgba(0,0,0,0.1) !important;
+}
+
+
+/* 1. The Container: This prevents the image from covering the text when it grows */
+.img-wrapper, .img-container {
+  width: 100%;
+  height: 200px;
+  overflow: hidden; /* CRITICAL: This clips the image so it stays inside the card */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #fff;
+}
+
+/* 2. The Image: Your original logic applied to the new class */
+.product_img, .img-fluid {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: transform 3s ease; /* Smooth transition */
+}
+
+/* 3. The Hover Effect */
+.product-card-hover:hover .product_img, 
+.product-card-hover:hover .img-fluid {
+  transform: scale(1.2);
+}
+
+/* Optional: Slight lift on the whole card too */
+.product-card-hover {
+  transition: transform 0.3s ease;
+}
+
+.product-card-hover:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 20px rgba(0,0,0,0.1) !important;
+}
