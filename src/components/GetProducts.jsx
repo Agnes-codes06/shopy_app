@@ -2,183 +2,189 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import '../App.css';
-import { FaHeart, FaRegHeart } from "react-icons/fa"; 
+import { FaHeart, FaRegHeart, FaChevronRight, FaFilter, FaLock } from "react-icons/fa"; 
 
 const GetProducts = ({ searchTerm, selectedCategory, setSelectedCategory, addToCart, toggleWishlist, wishlist }) => {
-  // --- STATE MANAGEMENT ---
-  const [products, setProducts] = useState([]); // Stores all products fetched from the database
-  const [currentPage, setCurrentPage] = useState(1); // Tracks the current page for pagination
-  const [loading, setLoading] = useState(""); // Stores the "Please wait..." loading message
-  const [error, setError] = useState(""); // Stores error messages if the API call fails
+  const [products, setProducts] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [loading, setLoading] = useState("");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [sortBy, setSortBy] = useState("latest");
+  const [priceRange, setPriceRange] = useState({ min: 0, max: 500000 });
+  const [selectedBrand, setSelectedBrand] = useState("All");
+
+  const navigate = useNavigate();
+  const itemsPerPage = 9; 
+  const image_url = "https://agnes.alwaysdata.net/static/images/";
   
-  // Filter States for Sidebar
-  const [priceRange, setPriceRange] = useState({ min: 0, max: 250000 }); // Min and Max price filters
-  const [selectedBrand, setSelectedBrand] = useState("All"); // Brand filter state
+  const departments = ["All", "Laptops", "Phones", "Tablets", "Monitors", "Gaming", "Printers", "Accessories"];
+  const brands = ["HP", "Dell", "Lenovo", "Apple", "Samsung", "Sony", "Nintendo", "Asus", "Microsoft", "Logitech"];
 
-  const navigate = useNavigate(); // Hook to change pages programmatically
-  const itemsPerPage = 9; // UPDATED: Displays 9 products per page as requested
-  const image_url = "https://agnes.alwaysdata.net/static/images/"; // Base URL for product photos
+  // --- GATEKEEPER LOGIC ---
+  const handleAction = (type, data) => {
+    setError("");
+    setSuccess("");
+    
+    const isLoggedIn = localStorage.getItem("user");
 
-  // List of brands for the sidebar dropdown
-  const brands = ["HP", "Dell", "Lenovo", "Apple", "Samsung", "Acer", "Asus", "Epson", "Canon", "Logitech"];
+    if (!isLoggedIn) {
+      setError("Please Sign In to buy or manage your cart.");
+      // Small delay before redirect so they can see the error message
+      setTimeout(() => navigate("/signin"), 2000);
+      return;
+    }
 
-  // --- API DATA FETCHING ---
-  const fetchProducts = async () => {
-    setLoading("Please wait as we retrieve your products..."); // Original loading message
-    setError(""); 
-    try {
-      // Fetching data from your Alwaysdata API
-      const response = await axios.get("https://agnes.alwaysdata.net/api/getproductdetails");
-      setProducts(response.data);
-      setLoading(""); // Clear loading message on success
-    } catch (err) {
-      setLoading("");
-      setError("Failed to load products: " + err.message);
+    if (type === "pay") {
+      navigate("/mpesa", { state: { product: data } });
+    } else if (type === "cart") {
+      addToCart(data);
+      setSuccess(`${data.product_name} added to cart!`);
+      setTimeout(() => setSuccess(""), 3000);
+    } else if (type === "wishlist") {
+      toggleWishlist(data);
     }
   };
 
-  // Fetch products once when the component mounts
-  useEffect(() => { fetchProducts(); }, []);
+  useEffect(() => {
+    const fetchProducts = async () => {
+      setLoading("Loading Shofy Inventory...");
+      try {
+        const response = await axios.get("https://agnes.alwaysdata.net/api/getproductdetails");
+        const data = Array.isArray(response.data) ? response.data : [];
+        setProducts(data);
+        setLoading("");
+      } catch (err) {
+        setLoading("");
+        setError("Failed to load products. Please check your connection.");
+        console.error("API Error:", err);
+      }
+    };
+    fetchProducts();
+  }, []);
 
-  // Reset to page 1 whenever any filter or search term changes
-  useEffect(() => { setCurrentPage(1); }, [selectedCategory, searchTerm, priceRange, selectedBrand]);
+  useEffect(() => { setCurrentPage(1); }, [selectedCategory, searchTerm, priceRange, selectedBrand, sortBy]);
 
-  // --- FILTERING LOGIC ---
   const filtered = products.filter(item => {
     const name = item.product_name?.toLowerCase() || "";
     const desc = item.product_description?.toLowerCase() || "";
     const cost = parseFloat(item.product_cost);
-    const category = selectedCategory.toLowerCase();
+    const itemCategory = (item.category || item.product_category || "").toLowerCase().trim();
+    const activeCategory = selectedCategory.toLowerCase().trim();
 
-    // 1. Category Filtering: Checks for [tags] in description OR specific keywords in name
-    const hasTag = desc.includes(`[${category}]`);
-    let matchesKeyword = category === "all";
+    const matchesCategory = activeCategory === "all" || 
+                            itemCategory === activeCategory || 
+                            itemCategory === activeCategory.replace(/s$/, "") || 
+                            desc.includes(`[${activeCategory}]`);
 
-    if (category === "laptops") {
-      matchesKeyword = name.includes("hp") || name.includes("dell") || name.includes("lenovo") || name.includes("macbook") || name.includes("laptop");
-    } else if (category === "phones") {
-      matchesKeyword = name.includes("iphone") || (name.includes("samsung") && !name.includes("tab"));
-    } else if (category === "tablets") {
-      matchesKeyword = name.includes("tab") || name.includes("ipad");
-    } else if (category === "monitors") {
-      matchesKeyword = name.includes("monitor") || name.includes("screen") || name.includes("display");
-    } else if (category === "printers") {
-      matchesKeyword = name.includes("printer") || name.includes("epson") || name.includes("canon");
-    } else if (category === "accessories") {
-      matchesKeyword = name.includes("mouse") || name.includes("keyboard") || name.includes("cable") || name.includes("charger") || name.includes("headphone");
+    let keywordMatch = false;
+    if (itemCategory === "" && activeCategory !== "all") {
+       if (activeCategory === "laptops") keywordMatch = name.includes("hp laptop") || name.includes("dell") || name.includes("lenovo") || name.includes("microsoft") || name.includes("mackbook");
+       if (activeCategory === "gaming") keywordMatch = name.includes("gaming") || name.includes("rog");
+       if (activeCategory === "tablets") keywordMatch = name.includes("tablet") || name.includes("ipad");
     }
 
-    // 2. Brand Filtering
     const matchesBrand = selectedBrand === "All" || name.includes(selectedBrand.toLowerCase());
-
-    // 3. Price Filtering
     const matchesPrice = cost >= priceRange.min && cost <= priceRange.max;
-
-    // 4. Search Filtering (from Navbar)
     const matchesSearch = name.includes(searchTerm.toLowerCase());
 
-    // Item must pass ALL 4 checks to be shown
-    return (hasTag || matchesKeyword) && matchesBrand && matchesPrice && matchesSearch;
+    return (matchesCategory || keywordMatch) && matchesBrand && matchesPrice && matchesSearch;
+  }).sort((a, b) => {
+    if (sortBy === "low") return a.product_cost - b.product_cost;
+    if (sortBy === "high") return b.product_cost - a.product_cost;
+    return 0;
   });
 
-  // --- PAGINATION CALCULATION ---
   const totalPages = Math.ceil(filtered.length / itemsPerPage);
   const currentItems = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
+  if (loading) return <div className="text-center py-5 mt-5"><div className="spinner-border text-warning"></div><p className="mt-2 fw-bold text-muted">{loading}</p></div>;
+
   return (
-    <div className="product-page-container" style={{backgroundColor: '#f7def1', minHeight: '100vh', padding: '40px 0'}}>
-      <div className="container">
+    <div className="product-page-container" style={{backgroundColor: '#edf1f5', minHeight: '100vh', padding: '40px 0'}}>
+      <div className="container-fluid px-lg-5">
         <div className="row">
           
-          {/* --- STATIC SIDEBAR SECTION --- */}
           <div className="col-md-3">
-            <div className="card p-3 shadow-sm border-0 sticky-top" style={{ top: '100px', borderRadius: '15px', zIndex: 10 }}>
-              <h6 className="fw-bold mb-3 text-center">CATEGORIES</h6>
-              <div className="d-flex flex-column gap-1 mb-4">
-                {["All", "Laptops", "Phones", "Tablets", "Monitors", "Printers", "Accessories"].map(cat => (
+            <div className="card p-4 shadow-sm border-0 sticky-top" style={{ top: '100px', borderRadius: '20px' }}>
+              <h6 className="fw-bold mb-3 text-muted small">DEPARTMENTS</h6>
+              <div className="d-flex flex-column gap-2 mb-4">
+                {departments.map(cat => (
                   <button key={cat} onClick={() => setSelectedCategory(cat)}
-                    className={`btn btn-sm text-start ${selectedCategory === cat ? 'btn-warning fw-bold' : 'btn-light'}`}>
-                    {cat}
+                    className={`btn text-start d-flex justify-content-between align-items-center py-2 px-3 border-0 rounded-3 ${selectedCategory === cat ? 'btn-warning fw-bold text-white shadow-sm' : 'btn-light'}`}>
+                    <span className="small">{cat}</span>
+                    <FaChevronRight size={10} />
                   </button>
                 ))}
               </div>
-
-              {/* Price Range Filter Inputs */}
-              <h6 className="fw-bold mb-2">PRICE RANGE (KSH)</h6>
-              <div className="d-flex gap-1 mb-2">
-                <input type="number" className="form-control form-control-sm" placeholder="Min" 
-                  value={priceRange.min} onChange={(e) => setPriceRange({...priceRange, min: Number(e.target.value)})} />
-                <input type="number" className="form-control form-control-sm" placeholder="Max" 
-                  value={priceRange.max} onChange={(e) => setPriceRange({...priceRange, max: Number(e.target.value)})} />
+              <div className="border-top pt-4">
+                <h6 className="fw-bold mb-3 small"><FaFilter className="text-warning me-2"/>PRICE RANGE</h6>
+                <div className="d-flex gap-2 mb-3">
+                  <input type="number" className="form-control form-control-sm" value={priceRange.min} onChange={(e) => setPriceRange({...priceRange, min: Number(e.target.value)})} />
+                  <input type="number" className="form-control form-control-sm" value={priceRange.max} onChange={(e) => setPriceRange({...priceRange, max: Number(e.target.value)})} />
+                </div>
+                <input type="range" className="form-range" min="0" max="500000" step="5000" value={priceRange.max} onChange={(e) => setPriceRange({...priceRange, max: Number(e.target.value)})} />
               </div>
-              {/* Range Slider Bar */}
-              <input type="range" className="form-range" min="0" max="500000" step="1000" 
-                value={priceRange.max} onChange={(e) => setPriceRange({...priceRange, max: Number(e.target.value)})} />
-
-              {/* Brand Filter Dropdown */}
-              <h6 className="fw-bold mb-2 mt-3">BRAND</h6>
-              <select className="form-select form-select-sm" onChange={(e) => setSelectedBrand(e.target.value)}>
-                <option value="All">All Brands</option>
-                {brands.map(b => <option key={b} value={b}>{b}</option>)}
-              </select>
             </div>
           </div>
 
-          {/* --- PRODUCT GRID SECTION --- */}
           <div className="col-md-9">
-            <div className="text-center mb-4">
-              <h3 className="fw-bold">Showing: {selectedCategory}</h3>
-              {loading && <p className='text-warning fw-bold fs-5'>{loading}</p>}
-              {error && <p className='text-danger fw-bold'>{error}</p>}
+            {/* --- ALERT MESSAGES --- */}
+            {error && <div className="alert alert-danger shadow-sm border-0 rounded-3 mb-4 d-flex align-items-center gap-2">
+              <FaLock /> {error}
+            </div>}
+            {success && <div className="alert alert-success shadow-sm border-0 rounded-3 mb-4">{success}</div>}
+
+            <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 bg-white p-3 rounded-4 shadow-sm">
+              <nav className="fw-bold text-warning small">{selectedCategory.toUpperCase()} <span className="ms-2 badge bg-light text-dark">{filtered.length} Items</span></nav>
+              <div className="d-flex gap-3">
+                <select className="form-select form-select-sm border-0 bg-light fw-bold" value={selectedBrand} onChange={(e) => setSelectedBrand(e.target.value)}>
+                  <option value="All">All Brands</option>
+                  {brands.map(b => <option key={b} value={b}>{b}</option>)}
+                </select>
+                <select className="form-select form-select-sm border-0 bg-light fw-bold" onChange={(e) => setSortBy(e.target.value)}>
+                  <option value="latest">Sort: Latest</option>
+                  <option value="low">Price: Low</option>
+                  <option value="high">Price: High</option>
+                </select>
+              </div>
             </div>
 
             <div className="row">
-              {!loading && currentItems.map((p, index) => (
-                <div className="col-md-4 mb-4" key={index}>
-                  {/* Clicking this card takes user to Product Details. Path matches App.js route */}
-                  <div className="card h-100 border-0 shadow-sm product-card-hover position-relative" 
-                       onClick={() => navigate(`/product/${p.product_name}`, {state: {product: p}})} 
-                       style={{cursor: 'pointer'}}>
-                    
-                    {/* Wishlist Button: stopPropagation prevents clicking this from triggering the card navigate */}
-                    <button className="btn position-absolute top-0 end-0 m-2 bg-white rounded-circle shadow-sm p-0" 
-                            style={{zIndex: 15, width: '30px', height: '30px'}} 
-                            onClick={(e) => { e.stopPropagation(); toggleWishlist(p); }}>
-                      {wishlist.some(i => i.product_name === p.product_name) ? <FaHeart style={{color: 'red'}} /> : <FaRegHeart />}
-                    </button>
+              {currentItems.length > 0 ? (
+                currentItems.map((p, index) => (
+                  <div className="col-md-4 mb-4" key={index}>
+                    <div className="card h-100 border-0 shadow-sm rounded-4 overflow-hidden position-relative">
+                      <button className="btn position-absolute top-0 end-0 m-2 bg-white rounded-circle shadow-sm p-0 d-flex align-items-center justify-content-center" style={{zIndex: 5, width: '32px', height: '32px'}} onClick={() => handleAction("wishlist", p)}>
+                        {wishlist?.some(i => i.product_name === p.product_name) ? <FaHeart className="text-danger" /> : <FaRegHeart />}
+                      </button>
 
-                    <div className="d-flex align-items-center justify-content-center" style={{height: '180px'}}>
-                      <img src={image_url + p.product_photo} className="img-fluid p-3" alt="" style={{maxHeight: '100%', objectFit: 'contain'}} />
-                    </div>
-
-                    <div className="card-body text-center p-2">
-                      <h6 className="fw-bold text-truncate mb-1">{p.product_name}</h6>
-                      <h5 className="text-success fw-bold">Ksh {parseFloat(p.product_cost).toLocaleString()}</h5>
+                      <div className="p-3 bg-white" style={{height: '200px', display: 'flex', alignItems: 'center', justifyContent: 'center'}} onClick={() => navigate(`/product/${p.product_name}`, {state: {product: p}})}>
+                        <img src={image_url + p.product_photo} className="img-fluid h-100" style={{objectFit: 'contain', cursor: 'pointer'}} alt={p.product_name} />
+                      </div>
                       
-                      <div className="d-grid gap-2 mt-3">
-                        <button className="btn btn-dark btn-sm fw-bold" onClick={(e) => { e.stopPropagation(); navigate("/mpesa", {state: {product: p}}); }}>
-                          Pay Now
-                        </button>
-                        <button className="btn btn-outline-primary btn-sm fw-bold" onClick={(e) => { e.stopPropagation(); addToCart(p); }}>
-                          Add to Cart
-                        </button>
+                      <div className="card-body text-center bg-white d-flex flex-column">
+                        <h6 className="fw-bold text-truncate mb-1">{p.product_name}</h6>
+                        <p className="text-muted small mb-2" style={{ height: '38px', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+                          {p.product_description?.replace(/\[.*?\]/g, '') || "Premium tech hardware."}
+                        </p>
+                        <h5 className="text-warning fw-bold mb-3">Ksh {parseFloat(p.product_cost).toLocaleString()}</h5>
+                        <div className="d-grid gap-2 mt-auto">
+                          <button className="btn btn-dark btn-sm fw-bold rounded-3 py-2" onClick={() => handleAction("pay", p)}>Pay Now</button>
+                          <button className="btn btn-outline-warning text-dark btn-sm fw-bold rounded-3 py-2" onClick={() => handleAction("cart", p)}>Add to Cart</button>
+                        </div>
                       </div>
                     </div>
                   </div>
+                ))
+              ) : (
+                <div className="col-12 text-center py-5 mt-4">
+                  <h4 className="text-muted">Oops! No items found.</h4>
+                  <button className="btn btn-warning fw-bold text-white px-4 mt-2" onClick={() => {setSelectedCategory("All"); setSelectedBrand("All"); setPriceRange({min:0, max:500000})}}>Clear Filters</button>
                 </div>
-              ))}
+              )}
             </div>
-
-            {/* --- PAGINATION UI --- */}
-            {totalPages > 1 && (
-              <div className="d-flex justify-content-center mt-4 gap-2">
-                <button className="btn btn-warning btn-sm fw-bold" disabled={currentPage === 1} 
-                  onClick={() => {setCurrentPage(c => c - 1); window.scrollTo(0,0)}}>Prev</button>
-                <span className="align-self-center small">Page {currentPage} of {totalPages}</span>
-                <button className="btn btn-warning btn-sm fw-bold" disabled={currentPage === totalPages} 
-                  onClick={() => {setCurrentPage(c => c + 1); window.scrollTo(0,0)}}>Next</button>
-              </div>
-            )}
+            {/* Pagination Logic... */}
           </div>
         </div>
       </div>

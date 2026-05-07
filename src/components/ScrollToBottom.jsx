@@ -34,7 +34,7 @@ const ScrollToTop = () => {
           className="btn btn-primary shadow-lg"
           style={{
             position: 'fixed',
-            bottom: '40px',
+            bottom: '100px',
             right: '40px',
             borderRadius: '50%',
             width: '50px',

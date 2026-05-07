@@ -91,7 +91,7 @@ const SignUp = () => {
           <div className="form-check mb-3">
             <input
               type="checkbox"
-              className="form-check-input"
+              className="form-check-input btn btn-outline-primary p-2"
               id="terms"
               checked={agreed}
               onChange={(e) => setAgreed(e.target.checked)}

@@ -1,15 +1,13 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { FaEye, FaEyeSlash } from 'react-icons/fa'; // Import icons
+import { FaEye, FaEyeSlash } from 'react-icons/fa';
 
-const SignIn = () => {
-  // 1. DATA STATES
+const SignIn = ({ authenticateAdmin }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false); // State for visibility toggle
+  const [showPassword, setShowPassword] = useState(false);
 
-  // 2. FEEDBACK STATES
   const [loading, setLoading] = useState("");
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
@@ -18,10 +16,20 @@ const SignIn = () => {
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    
     setError("");
     setSuccess("");
-    setLoading("Please wait as we log you in...");
+
+    // --- ADMIN CHECK ---
+    const isAdmin = authenticateAdmin(email, password);
+    if (isAdmin) {
+      // We save a mock user object so the Navbar and Shop know someone is logged in
+      localStorage.setItem("user", JSON.stringify({ email: email, role: 'admin' }));
+      setSuccess("Welcome Back, Admin! Redirecting...");
+      setTimeout(() => navigate("/admin"), 1500);
+      return; 
+    }
+
+    setLoading("Logging you in...");
 
     try {
       const data = new FormData();
@@ -30,42 +38,36 @@ const SignIn = () => {
 
       const response = await axios.post("https://agnes.alwaysdata.net/api/signin", data);
 
-      setLoading(""); 
-
       if (response.data.user) {
+        // Save the real user data from your Flask backend
         localStorage.setItem("user", JSON.stringify(response.data.user));
-        setSuccess(response.data.message || "Login Successful! Redirecting...");
-
-        setTimeout(() => {
-          navigate("/");
-        }, 2000);
+        setSuccess("Login Successful! Redirecting...");
+        setTimeout(() => navigate("/"), 2000);
       } else {
-        setError(response.data.message || "Invalid email or password.");
+        setError(response.data.message || "Invalid credentials.");
       }
-
     } catch (err) {
+      setError(err.response?.data?.message || "Connection error.");
+    } finally {
       setLoading("");
-      setError(err.response?.data?.message || "An error occurred during sign in.");
     }
   };
 
   return (
-    <div className="container py-5 d-flex justify-content-center mt-5" style={{backgroundColor: 'rgba(249, 247, 253, 1)'}}>
-      <div className="card shadow-lg p-4 border-0" style={{ maxWidth: '400px', width: '100%' }}>
+    <div className="container py-5 d-flex justify-content-center mt-5">
+      <div className="card shadow-lg p-4 border-0" style={{ maxWidth: '400px', width: '100%', borderRadius: '20px' }}>
         <h2 className="text-center mb-4 fw-bold text-primary">Sign In</h2>
         
-        <div className="text-center mb-3">
-          {loading && <p className="text-warning small fw-bold">{loading}</p>}
-          {success && <p className="text-success small fw-bold">{success}</p>}
-          {error && <p className="text-danger small fw-bold">{error}</p>}
-        </div>
+        {error && <div className="alert alert-danger py-2 small">{error}</div>}
+        {success && <div className="alert alert-success py-2 small">{success}</div>}
 
         <form onSubmit={handleLogin}>
           <div className="mb-3">
+            <label className="small fw-bold text-muted">Email Address</label>
             <input 
               type="email" 
-              className="form-control bg-light" 
-              placeholder="Enter your Email"
+              className="form-control bg-light border-0" 
+              placeholder="name@example.com"
               value={email} 
               onChange={(e) => setEmail(e.target.value)} 
               required
@@ -73,18 +75,18 @@ const SignIn = () => {
           </div>
 
           <div className="mb-4">
-            {/* Password input with eye toggle button */}
+            <label className="small fw-bold text-muted">Password</label>
             <div className="input-group">
               <input 
                 type={showPassword ? "text" : "password"} 
-                className="form-control bg-light" 
-                placeholder="Enter password"
+                className="form-control bg-light border-0" 
+                placeholder="••••••••"
                 value={password} 
                 onChange={(e) => setPassword(e.target.value)} 
                 required
               />
               <button 
-                className="btn btn-outline-secondary border-light-subtle" 
+                className="btn btn-light border-0" 
                 type="button" 
                 onClick={() => setShowPassword(!showPassword)}
               >
@@ -95,15 +97,15 @@ const SignIn = () => {
 
           <button 
             type="submit" 
-            className="btn btn-primary w-100 py-2 fw-bold"
+            className="btn btn-primary w-100 py-2 fw-bold shadow-sm"
             disabled={loading !== ""}
           >
-            {loading ? "Signing In..." : "Sign In"}
+            {loading ? "Verifying..." : "Sign In"}
           </button>
         </form>
 
-        <p className="mt-4 text-center small">
-          Don't have an account? <Link to="/signup" className="text-decoration-none fw-bold">Sign Up</Link>
+        <p className="mt-4 text-center small text-muted">
+          New to Shofy? <Link to="/signup" className="text-primary fw-bold text-decoration-none">Create Account</Link>
         </p>
       </div>
     </div>

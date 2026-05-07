@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap/dist/js/bootstrap.min.js';
 import './App.css';
@@ -21,13 +20,12 @@ import Footer from './components/Footer';
 import ProductDetails from './components/ProductDetail';
 import Terms from './components/Terms';
 import ScrollToBottom from './components/ScrollToBottom';
+import AdminDashboard from './components/AdminDashboard'; 
+import ChatBot from './components/ChatBot';
 
-// ScrollToTop Helper
 const ScrollToTop = () => {
   const { pathname } = useLocation();
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return null;
 };
 
@@ -36,48 +34,64 @@ function App() {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [cart, setCart] = useState([]);
   const [wishlist, setWishlist] = useState([]);
+  const [isAdmin, setIsAdmin] = useState(false);
 
-  const addToCart = (product) => setCart([...cart, product]);
-  const removeFromCart = (indexToRemove) => setCart(cart.filter((_, i) => i !== indexToRemove));
+  const authenticateAdmin = (email, password) => {
+    if (email === "wagnes211@gmail.com" && password === "wagnes@211") {
+      setIsAdmin(true);
+      return true;
+    }
+    return false;
+  };
+
+  const addToCart = (product) => {
+    setCart((prevCart) => {
+      const existingItem = prevCart.find(item => item.product_name === product.product_name);
+      if (existingItem) {
+        return prevCart.map(item =>
+          item.product_name === product.product_name ? { ...item, quantity: (item.quantity || 1) + 1 } : item
+        );
+      }
+      return [...prevCart, { ...product, quantity: 1 }];
+    });
+  };
+
+  const updateQuantity = (productName, amount) => {
+    setCart((prevCart) =>
+      prevCart.map(item => item.product_name === productName ? { ...item, quantity: Math.max(1, (item.quantity || 1) + amount) } : item)
+    );
+  };
+
+  const removeFromCart = (productName) => {
+    setCart(prevCart => prevCart.filter(item => item.product_name !== productName));
+  };
 
   const toggleWishlist = (product) => {
     const exists = wishlist.find(item => item.product_name === product.product_name);
-    if (exists) {
-      setWishlist(wishlist.filter(item => item.product_name !== product.product_name));
-    } else {
-      setWishlist([...wishlist, product]);
-    }
+    setWishlist(exists ? wishlist.filter(item => item.product_name !== product.product_name) : [...wishlist, product]);
   };
 
   return (
     <Router>
-      <ScrollToTop /> {/* Reset scroll position on every page change */}
+      <ScrollToTop />
       <Navbar 
         searchTerm={searchTerm} 
         setSearchTerm={setSearchTerm} 
         selectedCategory={selectedCategory} 
         setSelectedCategory={setSelectedCategory}
-        cartCount={cart.length}
+        cartCount={cart.reduce((total, item) => total + (item.quantity || 1), 0)}
         wishlistCount={wishlist.length}
       />
       <div style={{ minHeight: '80vh' }}>
         <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/products" element={
-            <GetProducts 
-              searchTerm={searchTerm} 
-              selectedCategory={selectedCategory} 
-              setSelectedCategory={setSelectedCategory}
-              addToCart={addToCart} 
-              toggleWishlist={toggleWishlist}
-              wishlist={wishlist}
-            />
-          } />
-          <Route path="/cart" element={<Cart cart={cart} removeFromCart={removeFromCart} />} />
+          <Route path="/" element={<Home setSelectedCategory={setSelectedCategory} addToCart={addToCart} />} />
+          <Route path="/products" element={<GetProducts searchTerm={searchTerm} selectedCategory={selectedCategory} setSelectedCategory={setSelectedCategory} addToCart={addToCart} toggleWishlist={toggleWishlist} wishlist={wishlist} />} />
+          <Route path="/cart" element={<Cart cart={cart} removeFromCart={removeFromCart} updateQuantity={updateQuantity} />} />
           <Route path="/wishlist" element={<Wishlist wishlist={wishlist} toggleWishlist={toggleWishlist} addToCart={addToCart} />} />
-          <Route path="/addproducts" element={<AddProducts />} />
-          <Route path="/signin" element={<SignIn />} />
+          <Route path="/signin" element={<SignIn authenticateAdmin={authenticateAdmin} />} />
+          <Route path="/admin/*" element={isAdmin ? <AdminDashboard /> : <Navigate to="/signin" />} />
           <Route path="/signup" element={<SignUp />} />
+          <Route path="/addproducts" element={<AddProducts />} />
           <Route path="/mpesa" element={<Mpesa />} />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
@@ -87,6 +101,7 @@ function App() {
       </div>
       <ScrollToBottom />
       <Footer />
+      <ChatBot />
     </Router>
   );
 }
