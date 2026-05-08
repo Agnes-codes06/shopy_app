@@ -30,7 +30,6 @@ const GetProducts = ({ searchTerm, selectedCategory, setSelectedCategory, addToC
 
     if (!isLoggedIn) {
       setError("Please Sign In to buy or manage your cart.");
-      // Small delay before redirect so they can see the error message
       setTimeout(() => navigate("/signin"), 2000);
       return;
     }
@@ -129,7 +128,6 @@ const GetProducts = ({ searchTerm, selectedCategory, setSelectedCategory, addToC
           </div>
 
           <div className="col-md-9">
-            {/* --- ALERT MESSAGES --- */}
             {error && <div className="alert alert-danger shadow-sm border-0 rounded-3 mb-4 d-flex align-items-center gap-2">
               <FaLock /> {error}
             </div>}
@@ -184,7 +182,39 @@ const GetProducts = ({ searchTerm, selectedCategory, setSelectedCategory, addToC
                 </div>
               )}
             </div>
-            {/* Pagination Logic... */}
+
+            {/* --- NUMBERED PAGINATION --- */}
+            {totalPages > 1 && (
+              <div className="d-flex justify-content-center align-items-center mt-5 gap-2">
+                <button 
+                  className="btn btn-white shadow-sm btn-sm px-3 fw-bold rounded-3" 
+                  disabled={currentPage === 1} 
+                  onClick={() => {setCurrentPage(c => c - 1); window.scrollTo(0, 0)}}
+                >
+                  Prev
+                </button>
+                <div className="d-flex gap-1">
+                  {[...Array(totalPages)].map((_, i) => (
+                    <button
+                      key={i + 1}
+                      onClick={() => {setCurrentPage(i + 1); window.scrollTo(0, 0)}}
+                      className={`btn btn-sm rounded-3 fw-bold px-3 ${
+                        currentPage === i + 1 ? 'btn-warning text-white shadow' : 'btn-light border text-muted'
+                      }`}
+                    >
+                      {i + 1}
+                    </button>
+                  ))}
+                </div>
+                <button 
+                  className="btn btn-white shadow-sm btn-sm px-3 fw-bold rounded-3" 
+                  disabled={currentPage === totalPages} 
+                  onClick={() => {setCurrentPage(c => c + 1); window.scrollTo(0, 0)}}
+                >
+                  Next
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
