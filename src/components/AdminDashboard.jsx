@@ -54,28 +54,20 @@ const AdminDashboard = () => {
     fetchAllData(); 
   };
 
-  // --- RECTIFIED ADD PRODUCT LOGIC ---
   const handleAddProduct = async (e) => {
     e.preventDefault();
     setLoading(true);
-    
-    // Create the Envelope with the exact keys your Flask API uses
     const data = new FormData();
     data.append("product_name", editFormData.name);
     data.append("product_cost", editFormData.price);
-    // Maintain your specific category-tagging format
     data.append("product_description", `[${editFormData.category}] ${editFormData.description}`);
     data.append("product_photo", editFormData.photo);
 
     try {
-      // Pointing to your verified endpoint
       await axios.post("https://agnes.alwaysdata.net/api/addproducts", data, {
         headers: { "Content-Type": "multipart/form-data" }
       });
-      
       alert(`Successfully added to ${editFormData.category}!`);
-      
-      // Reset form
       setEditFormData({ name: '', price: '', description: '', category: 'Laptops', status: 'In Stock', photo: null });
       fetchAllData();
       setView('inventory');
@@ -99,35 +91,50 @@ const AdminDashboard = () => {
   const handleEditClick = (p) => {
     const localEdits = JSON.parse(localStorage.getItem('shofy_local_edits')) || {};
     const existingEdit = localEdits[p.product_id] || {};
+    const outOfStockIds = JSON.parse(localStorage.getItem('shofy_out_of_stock')) || [];
+    
     setEditingId(p.product_id);
     setEditFormData({
       name: existingEdit.name || p.product_name, 
       price: existingEdit.price || p.product_cost, 
       description: existingEdit.description || p.product_description,
       category: existingEdit.category || p.category || 'Laptops', 
-      status: existingEdit.status || p.status || 'In Stock', 
+      status: outOfStockIds.includes(p.product_id) ? 'Out of Stock' : 'In Stock', 
       photo: null
     });
     setView('edit_product');
   };
 
+  // --- RECTIFIED UPDATE LOGIC FOR STOCK STATUS ---
   const handleUpdate = async (e) => {
     e.preventDefault();
     try {
+      // 1. Save general details (name, price, etc.)
       const localEdits = JSON.parse(localStorage.getItem('shofy_local_edits')) || {};
       localEdits[editingId] = {
         name: editFormData.name,
         price: editFormData.price,
         description: editFormData.description,
         category: editFormData.category,
-        status: editFormData.status
       };
       localStorage.setItem('shofy_local_edits', JSON.stringify(localEdits));
-      alert("Product updated locally successfully!");
+
+      // 2. Sync the "Out of Stock" list based on the dropdown selection
+      let outOfStockIds = JSON.parse(localStorage.getItem('shofy_out_of_stock')) || [];
+      if (editFormData.status === 'Out of Stock') {
+        if (!outOfStockIds.includes(editingId)) {
+          outOfStockIds.push(editingId);
+        }
+      } else {
+        outOfStockIds = outOfStockIds.filter(id => id !== editingId);
+      }
+      localStorage.setItem('shofy_out_of_stock', JSON.stringify(outOfStockIds));
+
+      alert("Product updated successfully!");
       setView('inventory');
       fetchAllData();
     } catch (err) { 
-      alert("Update failed locally"); 
+      alert("Update failed"); 
     }
   };
 
@@ -148,13 +155,11 @@ const AdminDashboard = () => {
   const totalExpenses = dbProducts.length * 500; 
   const profitLoss = totalRevenue - totalExpenses;
 
-  // --- NEW ADVANCED CONSULTANT LOGIC ---
   const generateGeminiInsights = () => {
     setIsGenerating(true);
     setTimeout(() => {
       const outOfStockIds = JSON.parse(localStorage.getItem('shofy_out_of_stock')) || [];
       const localEdits = JSON.parse(localStorage.getItem('shofy_local_edits')) || {};
-      
       const oosItems = dbProducts.filter(p => outOfStockIds.includes(p.product_id))
                                  .map(p => localEdits[p.product_id]?.name || p.product_name);
       
@@ -164,10 +169,8 @@ const AdminDashboard = () => {
 
       const salesMap = {};
       logs.forEach(l => salesMap[l.productName] = (salesMap[l.productName] || 0) + 1);
-      
       const sortedBySales = Object.keys(salesMap).sort((a,b) => salesMap[b] - salesMap[a]);
       const availableProds = dbProducts.filter(p => !outOfStockIds.includes(p.product_id));
-      
       const topAvailable = sortedBySales.find(name => 
         availableProds.some(p => (localEdits[p.product_id]?.name || p.product_name) === name)
       ) || (availableProds[0]?.product_name || "New Stock Items");
@@ -175,26 +178,21 @@ const AdminDashboard = () => {
       const scenarios = [
         {
           obs: `Agnes, you have ${oosItems.length} products unavailable: (${oosItems.slice(0, 3).join(", ")}).`,
-          rec: `Your shop is losing potential sales. Restock these immediately, as they are high-traffic items in the Kenyan market.`
+          rec: `Your shop is losing potential sales. Restock these immediately.`
         },
         {
-          obs: `Customer inquiries show a high frequency of interest in "${frequentRequest.toUpperCase()}".`,
-          rec: `Agnes, people are emailing about ${frequentRequest}. I suggest featuring your ${topAvailable} more prominently to satisfy this demand.`
+          obs: `Customer inquiries show interest in "${frequentRequest.toUpperCase()}".`,
+          rec: `Agnes, focus on ${frequentRequest}. Feature your ${topAvailable} more prominently.`
         },
         {
-          obs: `Revenue is healthy at Ksh ${totalRevenue.toLocaleString()}, but inventory cost is Ksh ${totalExpenses.toLocaleString()}.`,
-          rec: `Profit margins are tight. Consider a bundle: sell the ${topAvailable} with a high-margin accessory to increase the M-Pesa transaction value.`
-        },
-        {
-          obs: `The ${topAvailable} is currently your most successful in-stock item.`,
-          rec: `Since ${topAvailable} is moving well, run a "Weekend Special" price on it to clear out remaining units before the next shipment.`
+          obs: `Revenue is Ksh ${totalRevenue.toLocaleString()}. Profit margins are tight.`,
+          rec: `Consider a bundle to increase M-Pesa transaction value.`
         }
       ];
 
       const chosen = scenarios[Math.floor(Math.random() * scenarios.length)];
-
       setAiInsight({
-        summary: `Performance: ${profitLoss > 0 ? 'Optimal' : 'Investive'}. Net Balance: Ksh ${profitLoss.toLocaleString()}.`,
+        summary: `Net Balance: Ksh ${profitLoss.toLocaleString()}.`,
         best: topAvailable,
         obs: chosen.obs,
         rec: chosen.rec
@@ -315,11 +313,7 @@ const AdminDashboard = () => {
             <form onSubmit={handleAddProduct}>
               <div className="mb-3">
                 <label className="fw-bold small mb-1">SELECT CATEGORY</label>
-                <select 
-                   className="form-select border-2" 
-                   value={editFormData.category}
-                   onChange={(e) => setEditFormData({...editFormData, category: e.target.value})}
-                >
+                <select className="form-select border-2" value={editFormData.category} onChange={(e) => setEditFormData({...editFormData, category: e.target.value})}>
                   <option>Laptops</option><option>Phones</option><option>Monitors</option>
                   <option>Printers</option><option>Tablets</option><option>Gaming</option>
                   <option>Accessories</option>
@@ -343,7 +337,8 @@ const AdminDashboard = () => {
               <div className="mb-3">
                 <label className="fw-bold small mb-1">STOCK STATUS</label>
                 <select className="form-select border-2" value={editFormData.status} onChange={(e) => setEditFormData({...editFormData, status: e.target.value})}>
-                  <option>In Stock</option><option>Out of Stock</option>
+                  <option value="In Stock">In Stock</option>
+                  <option value="Out of Stock">Out of Stock</option>
                 </select>
               </div>
               <input type="text" className="form-control mb-3 py-2 border-2" value={editFormData.name} onChange={(e) => setEditFormData({...editFormData, name: e.target.value})} />
