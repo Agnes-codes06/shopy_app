@@ -4,10 +4,8 @@ import { useLocation } from 'react-router-dom';
 
 const Mpesa = () => {
   const location = useLocation();
-  // Receive state: could be 'product' (single) or 'amount' (cart)
   const { product, amount, productName } = location.state || {};
 
-  // Determine final values to avoid "undefined" errors
   const finalAmount = amount || product?.product_cost || 0;
   const finalName = productName || product?.product_name || "Cart Total";
 
@@ -27,6 +25,21 @@ const Mpesa = () => {
       data.append("phone", phone);
 
       const response = await axios.post("https://agnes.alwaysdata.net/api/mpesa_payment", data);
+      
+      // --- START REVENUE LOGGING LOGIC ---
+      // We save the transaction to localStorage so the Admin Dashboard can read it
+      const currentLogs = JSON.parse(localStorage.getItem('mpesa_success_logs')) || [];
+      
+      const newSale = {
+        id: Date.now(), // Unique ID for the transaction
+        productName: finalName,
+        amount: finalAmount,
+        date: new Date().toLocaleString()
+      };
+
+      localStorage.setItem('mpesa_success_logs', JSON.stringify([...currentLogs, newSale]));
+      // --- END REVENUE LOGGING LOGIC ---
+
       setSuccess("Payment Initiated! Check your phone.");
       setLoading("");
     } catch (error) {

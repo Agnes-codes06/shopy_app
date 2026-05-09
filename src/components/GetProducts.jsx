@@ -78,7 +78,7 @@ const GetProducts = ({ searchTerm, selectedCategory, setSelectedCategory, addToC
 
     let keywordMatch = false;
     if (itemCategory === "" && activeCategory !== "all") {
-       if (activeCategory === "laptops") keywordMatch = name.includes("hp laptop") || name.includes("dell") || name.includes("lenovo") || name.includes("microsoft") || name.includes("mackbook");
+       if (activeCategory === "laptops") keywordMatch = name.includes("hp laptop") || name.includes("dell") || name.includes("lenovo") || name.includes("microsoft") || name.includes("mackbook") || name.includes("dell Inspiron");
        if (activeCategory === "gaming") keywordMatch = name.includes("gaming") || name.includes("rog");
        if (activeCategory === "tablets") keywordMatch = name.includes("tablet") || name.includes("ipad");
     }
